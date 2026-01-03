@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. The User Model (Manual Auth)
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // We will store the HASH here, not the real password
+  name      String?
+  createdAt DateTime @default(now())
+
+  // verification fields
+
+   isVerified Boolean @default(false)
+   verifyToken String?
+   verifyTokenExpiry DateTime?
+   forgotPasswordToken   String?
+  forgotPasswordTokenExpiry DateTime?
+  // Relation to problems
+  trackedProblems UserProblem[]
+ 
+}
+
+// 2. The Problem Model (Shared Data)
+model Problem {
+  id          String   @id @default(cuid())
+  title       String
+  link        String   @unique
+  difficulty  String
+  trackedBy   UserProblem[]
+}
+
+// 3. The User's Progress Model (Personal Data)
+model UserProblem {
+  id        String   @id @default(cuid())
+  userId    String
+  problemId String
+  
+  // Relationships
+  user      User     @relation(fields: [userId], references: [id])
+  problem   Problem  @relation(fields: [problemId], references: [id])
+
+  // Tracking Data
+  userCode        String   @db.Text
+  aiLogicSummary  String?  @db.Text
+  aiImprovement   String?  @db.Text
+  interval        Int      @default(1) // 1, 3, 7, 30 days
+  nextReviewDate  DateTime @default(now())
+
+  @@unique([userId, problemId]) // A user can't add the same problem twice
+}
